@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecondSkin — Finance Tracker</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+  * { font-family: 'Inter', sans-serif; }
+
+  body {
+    background: #0a0e1a;
+    min-height: 100vh;
+  }
+
+  .glass {
+    background: rgba(255,255,255,0.04);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .gradient-text {
+    background: linear-gradient(135deg, #34d399 0%, #06b6d4 50%, #818cf8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .glow-btn {
+    background: linear-gradient(135deg, #10b981, #06b6d4);
+    transition: all .3s ease;
+    box-shadow: 0 4px 20px rgba(16,185,129,0.3);
+  }
+  .glow-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(16,185,129,0.5); }
+
+  .red-btn {
+    background: linear-gradient(135deg, #ef4444, #f97316);
+    transition: all .3s ease;
+    box-shadow: 0 4px 20px rgba(239,68,68,0.3);
+  }
+  .red-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(239,68,68,0.5); }
+
+  .fade-in { animation: fadeIn .5s ease forwards; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .tx-row { animation: slideIn .35s ease forwards; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+
+  input, select {
+    background: rgba(255,255,255,0.06) !important;
+    border: 1px solid rgba(255,255,255,0.12) !important;
+    color: #fff !important;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: #10b981 !important;
+    box-shadow: 0 0 0 3px rgba(16,185,129,0.15);
+  }
+  select option { background: #111827; color: #fff; }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+  ::-webkit-scrollbar-thumb { background: rgba(16,185,129,0.4); border-radius: 8px; }
+
+  .bg-orbs::before, .bg-orbs::after {
+    content: '';
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    z-index: -1;
+    pointer-events: none;
+  }
+  .bg-orbs::before { width: 500px; height: 500px; background: rgba(16,185,129,0.12); top: -150px; left: -100px; }
+  .bg-orbs::after { width: 450px; height: 450px; background: rgba(99,102,241,0.12); bottom: -150px; right: -100px; }
+
+  .stat-card { transition: transform .3s ease, box-shadow .3s ease; }
+  .stat-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    transition: transform .35s cubic-bezier(.34,1.56,.64,1), opacity .35s;
+    opacity: 0; z-index: 100;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+</style>
+</head>
+<body class="bg-orbs text-white">
+
+<!-- ====================== AUTH SCREEN ====================== -->
+<div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+  <div class="glass rounded-3xl p-8 sm:p-10 w-full max-w-md fade-in shadow-2xl">
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl glow-btn mb-4 text-3xl">💠</div>
+      <h1 class="text-3xl font-extrabold gradient-text">SecondSkin</h1>
+      <p class="text-slate-400 mt-2 text-sm">Company Finance Tracker</p>
+      <p id="slotsInfo" class="text-xs text-emerald-400 mt-2 font-medium"></p>
+    </div>
+
+    <div class="flex glass rounded-xl p-1 mb-6">
+      <button id="tabLogin" onclick="switchTab('login')" class="flex-1 py-2 rounded-lg text-sm font-semibold transition-all glow-btn">Log In</button>
+      <button id="tabSignup" onclick="switchTab('signup')" class="flex-1 py-2 rounded-lg text-sm font-semibold text-slate-400 transition-all">Sign Up</button>
+    </div>
+
+    <div class="space-y-4">
+      <div>
+        <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Username</label>
+        <input id="authUser" type="text" placeholder="e.g. founder1" class="w-full mt-1 px-4 py-3 rounded-xl text-sm">
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Password</label>
+        <input id="authPass" type="password" placeholder="••••••••" class="w-full mt-1 px-4 py-3 rounded-xl text-sm">
+      </div>
+      <p id="authError" class="text-red-400 text-sm hidden font-medium"></p>
+      <button onclick="handleAuth()" id="authBtn" class="w-full glow-btn py-3 rounded-xl font-bold text-white text-sm">Log In</button>
+    </div>
+
+    <p class="text-center text-xs text-slate-500 mt-6">🔒 Limited to 2 company accounts. Data saved locally in your browser.</p>
+  </div>
+</div>
+
+<!-- ====================== DASHBOARD ====================== -->
+<div id="dashboard" class="hidden min-h-screen">
+  <!-- Navbar -->
+  <nav class="glass sticky top-0 z-50 px-4 sm:px-8 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl glow-btn flex items-center justify-center text-xl">💠</div>
+      <div>
+        <h1 class="font-extrabold text-lg gradient-text leading-tight">SecondSkin</h1>
+        <p class="text-[10px] text-slate-400 -mt-0.5 tracking-widest uppercase">Finance Tracker</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="hidden sm:flex items-center gap-2 text-sm text-slate-300 glass px-4 py-2 rounded-full">
+        <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
+        <span id="navUser"></span>
+      </span>
+      <button onclick="logout()" class="text-sm font-semibold text-slate-300 hover:text-white glass px-4 py-2 rounded-full transition-colors">Logout</button>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
+
+    <!-- Stats -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 fade-in">
+      <div class="glass stat-card rounded-2xl p-6">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Current Balance</p>
+        <p id="balanceDisplay" class="text-3xl sm:text-4xl font-extrabold mt-2 gradient-text">$0.00</p>
+        <p class="text-xs text-slate-500 mt-1">Company funds</p>
+      </div>
+      <div class="glass stat-card rounded-2xl p-6">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Total Income</p>
+        <p id="incomeDisplay" class="text-3xl sm:text-4xl font-extrabold mt-2 text-emerald-400">+$0.00</p>
+        <p class="text-xs text-slate-500 mt-1"><span id="salesCount">0</span> products sold</p>
+      </div>
+      <div class="glass stat-card rounded-2xl p-6">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Total Spent</p>
+        <p id="spentDisplay" class="text-3xl sm:text-4xl font-extrabold mt-2 text-red-400">-$0.00</p>
+        <p class="text-xs text-slate-500 mt-1"><span id="buyCount">0</span> products bought</p>
+      </div>
+    </div>
+
+    <!-- Add / Subtract forms -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 fade-in">
+      <!-- Add money -->
+      <div class="glass rounded-2xl p-6">
+        <h2 class="font-bold text-lg flex items-center gap-2 mb-4"><span class="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-400">＋</span> Add Money</h2>
+        <div class="space-y-3">
+          <input id="addAmount" type="number" min="0.01" step="0.01" placeholder="Amount (e.g. 10.00)" class="w-full px-4 py-3 rounded-xl text-sm">
+          <select id="addType" class="w-full px-4 py-3 rounded-xl text-sm">
+            <option value="Product Sold">🛍️ Product Sold</option>
+            <option value="Investment Received">💼 Investment Received</option>
+            <option value="Refund Received">↩️ Refund Received</option>
+            <option value="Service Income">🛠️ Service Income</option>
+            <option value="Donation">🎁 Donation</option>
+            <option value="Other Income">📈 Other Income</option>
+          </select>
+          <input id="addNote" type="text" placeholder="Optional note (e.g. sold hoodie to Alex)" class="w-full px-4 py-3 rounded-xl text-sm">
+          <button onclick="addTransaction('income')" class="w-full glow-btn py-3 rounded-xl font-bold text-sm">+ Add to Balance</button>
+        </div>
+      </div>
+
+      <!-- Subtract money -->
+      <div class="glass rounded-2xl p-6">
+        <h2 class="font-bold text-lg flex items-center gap-2 mb-4"><span class="w-8 h-8 rounded-lg bg-red-500/20 flex items-center justify-center text-red-400">－</span> Subtract Money</h2>
+        <div class="space-y-3">
+          <input id="subAmount" type="number" min="0.01" step="0.01" placeholder="Amount (e.g. 5.00)" class="w-full px-4 py-3 rounded-xl text-sm">
+          <select id="subType" class="w-full px-4 py-3 rounded-xl text-sm">
+            <option value="Product Bought">📦 Product Bought</option>
+            <option value="Supplies / Materials">🧵 Supplies / Materials</option>
+            <option value="Marketing / Ads">📣 Marketing / Ads</option>
+            <option value="Shipping Cost">🚚 Shipping Cost</option>
+            <option value="Refund Issued">↪️ Refund Issued</option>
+            <option value="Other Expense">📉 Other Expense</option>
+          </select>
+          <input id="subNote" type="text" placeholder="Optional note (e.g. bought fabric rolls)" class="w-full px-4 py-3 rounded-xl text-sm">
+          <button onclick="addTransaction('expense')" class="w-full red-btn py-3 rounded-xl font-bold text-sm">− Subtract from Balance</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 fade-in">
+      <div class="glass rounded-2xl p-6">
+        <h2 class="font-bold text-lg mb-1">💰 Money Graph</h2>
+        <p class="text-xs text-slate-400 mb-4">Balance over time</p>
+        <div class="relative h-64"><canvas id="moneyChart"></canvas></div>
+      </div>
+      <div class="glass rounded-2xl p-6">
+        <h2 class="font-bold text-lg mb-1">🛍️ Sales Graph</h2>
+        <p class="text-xs text-slate-400 mb-4">Product sale revenue per day</p>
+        <div class="relative h-64"><canvas id="salesChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="glass rounded-2xl p-6 fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-bold text-lg">📋 Transaction History</h2>
+        <button onclick="clearAll()" class="text-xs font-semibold text-red-400 hover:text-red-300 glass px-3 py-1.5 rounded-lg transition-colors">Clear All Data</button>
+      </div>
+      <div id="txList" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+      <p id="emptyMsg" class="text-center text-slate-500 text-sm py-8">No transactions yet. Add or subtract money above to get started! 🚀</p>
+    </div>
+
+    <footer class="text-center text-xs text-slate-600 pb-8">SecondSkin © 2025 — All progress is automatically saved in your browser.</footer>
+  </main>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast glass px-6 py-3 rounded-full text-sm font-semibold shadow-2xl"></div>
+
+<script>
+// ===================== STORAGE =====================
+const DB_KEY = 'secondskin_data_v1';
+const MAX_ACCOUNTS = 2;
+
+function loadDB() {
+  try {
+    return JSON.parse(localStorage.getItem(DB_KEY)) || { accounts: [], transactions: [] };
+  } catch { return { accounts: [], transactions: [] }; }
+}
+function saveDB(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+let db = loadDB();
+let currentUser = localStorage.getItem('secondskin_session') || null;
+let authMode = 'login';
+let moneyChart = null, salesChart = null;
+
+// ===================== AUTH =====================
+function updateSlots() {
+  const left = MAX_ACCOUNTS - db.accounts.length;
+  document.getElementById('slotsInfo').textContent =
+    left > 0 ? `${left} of ${MAX_ACCOUNTS} account slot${left===1?'':'s'} available` : 'All account slots filled — log in only';
+}
+
+function switchTab(mode) {
+  authMode = mode;
+  const login = document.getElementById('tabLogin');
+  const signup = document.getElementById('tabSignup');
+  const btn = document.getElementById('authBtn');
+  if (mode === 'login') {
+    login.classList.add('glow-btn'); login.classList.remove('text-slate-400');
+    signup.classList.remove('glow-btn'); signup.classList.add('text-slate-400');
+    btn.textContent = 'Log In';
+  } else {
+    signup.classList.add('glow-btn'); signup.classList.remove('text-slate-400');
+    login.classList.remove('glow-btn'); login.classList.add('text-slate-400');
+    btn.textContent = 'Create Account';
+  }
+  hideError();
+}
+
+function showError(msg) {
+  const e = document.getElementById('authError');
+  e.textContent = msg; e.classList.remove('hidden');
+}
+function hideError() { document.getElementById('authError').classList.add('hidden'); }
+
+// simple hash (not cryptographically secure, but fine for local demo)
+function hash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) { h = ((h << 5) - h) + str.charCodeAt(i); h |= 0; }
+  return 'h' + h;
+}
+
+function handleAuth() {
+  const user = document.getElementById('authUser').value.trim();
+  const pass = document.getElementById('authPass').value;
+  if (!user || !pass) return showError('Please enter a username and password.');
+  if (pass.length < 4) return showError('Password must be at least 4 characters.');
+
+  if (authMode === 'signup') {
+    if (db.accounts.length >= MAX_ACCOUNTS) return showError('Account limit reached! Only 2 accounts allowed for SecondSkin.');
+    if (db.accounts.find(a => a.user.toLowerCase() === user.toLowerCase())) return showError('That username is already taken.');
+    db.accounts.push({ user, pass: hash(pass) });
+    saveDB(db);
+    loginSuccess(user, 'Account created! Welcome to SecondSkin 🎉');
+  } else {
+    const acc = db.accounts.find(a => a.user.toLowerCase() === user.toLowerCase() && a.pass === hash(pass));
+    if (!acc) return showError('Invalid username or password.');
+    loginSuccess(acc.user, `Welcome back, ${acc.user}! 👋`);
+  }
+}
+
+function loginSuccess(user, msg) {
+  currentUser = user;
+  localStorage.setItem('secondskin_session', user);
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('dashboard').classList.remove('hidden');
+  document.getElementById('navUser').textContent = user;
+  document.getElementById('authPass').value = '';
+  hideError();
+  render();
+  toast(msg);
+}
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem('secondskin_session');
+  document.getElementById('dashboard').classList.add('hidden');
+  document.getElementById('authScreen').classList.remove('hidden');
+  updateSlots();
+}
+
+// ===================== TRANSACTIONS =====================
+function addTransaction(kind) {
+  const isIncome = kind === 'income';
+  const amtEl = document.getElementById(isIncome ? 'addAmount' : 'subAmount');
+  const typeEl = document.getElementById(isIncome ? 'addType' : 'subType');
+  const noteEl = document.getElementById(isIncome ? 'addNote' : 'subNote');
+  const amt = parseFloat(amtEl.value);
+
+  if (isNaN(amt) || amt <= 0) { toast('⚠️ Enter a valid positive amount.'); amtEl.focus(); return; }
+
+  db.transactions.push({
+    id: Date.now(),
+    kind,
+    amount: Math.round(amt * 100) / 100,
+    type: typeEl.value,
+    note: noteEl.value.trim(),
+    by: currentUser,
+    date: new Date().toISOString()
+  });
+  saveDB(db);
+  amtEl.value = ''; noteEl.value = '';
+  render();
+  toast(isIncome ? `✅ +$${amt.toFixed(2)} — ${typeEl.value}` : `✅ −$${amt.toFixed(2)} — ${typeEl.value}`);
+}
+
+function deleteTx(id) {
+  db.transactions = db.transactions.filter(t => t.id !== id);
+  saveDB(db);
+  render();
+  toast('🗑️ Transaction deleted.');
+}
+
+function clearAll() {
+  if (!confirm('Delete ALL transactions? This cannot be undone.')) return;
+  db.transactions = [];
+  saveDB(db);
+  render();
+  toast('All transactions cleared.');
+}
+
+// ===================== RENDER =====================
+function fmt(n) { return '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+function render() {
+  const txs = [...db.transactions].sort((a,b) => a.id - b.id);
+  let balance = 0, income = 0, spent = 0, sales = 0, buys = 0;
+  txs.forEach(t => {
+    if (t.kind === 'income') { balance += t.amount; income += t.amount; if (t.type === 'Product Sold') sales++; }
+    else { balance -= t.amount; spent += t.amount; if (t.type === 'Product Bought') buys++; }
+  });
+
+  const balEl = document.getElementById('balanceDisplay');
+  balEl.textContent = (balance < 0 ? '−' : '') + fmt(balance);
+  balEl.className = balance < 0 ? 'text-3xl sm:text-4xl font-extrabold mt-2 text-red-400' : 'text-3xl sm:text-4xl font-extrabold mt-2 gradient-text';
+  document.getElementById('incomeDisplay').textContent = '+' + fmt(income);
+  document.getElementById('spentDisplay').textContent = '−' + fmt(spent);
+  document.getElementById('salesCount').textContent = sales;
+  document.getElementById('buyCount').textContent = buys;
+
+  // history (newest first)
+  const list = document.getElementById('txList');
+  list.innerHTML = '';
+  document.getElementById('emptyMsg').style.display = txs.length ? 'none' : 'block';
+  [...txs].reverse().forEach(t => {
+    const isIn = t.kind === 'income';
+    const row = document.createElement('div');
+    row.className = 'tx-row glass rounded-xl px-4 py-3 flex items-center justify-between gap-3';
+    row.innerHTML = `
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold flex-shrink-0 ${isIn ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}">${isIn ? '↑' : '↓'}</span>
+        <div class="min-w-0">
+          <p class="text-sm font-semibold truncate">${t.type}${t.note ? ' — <span class="text-slate-400 font-normal">' + escapeHtml(t.note) + '</span>' : ''}</p>
+          <p class="text-[11px] text-slate-500">${new Date(t.date).toLocaleString()} · by ${escapeHtml(t.by)}</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 flex-shrink-0">
+        <span class="font-bold text-sm ${isIn ? 'text-emerald-400' : 'text-red-400'}">${isIn ? '+' : '−'}${fmt(t.amount)}</span>
+        <button onclick="deleteTx(${t.id})" class="text-slate-500 hover:text-red-400 transition-colors text-lg leading-none" title="Delete">×</button>
+      </div>`;
+    list.appendChild(row);
+  });
+
+  renderCharts(txs);
+}
+
+function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ===================== CHARTS =====================
+function renderCharts(txs) {
+  // Money graph: running balance over each transaction
+  let running = 0;
+  const labels = ['Start'], balData = [0];
+  txs.forEach(t => {
+    running += t.kind === 'income' ? t.amount : -t.amount;
+    labels.push(new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' + new Date(t.date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }));
+    balData.push(Math.round(running * 100) / 100);
+  });
+
+  // Sales graph: Product Sold revenue grouped by day
+  const salesByDay = {};
+  txs.filter(t => t.kind === 'income' && t.type === 'Product Sold').forEach(t => {
+    const day = new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    salesByDay[day] = (salesByDay[day] || 0) + t.amount;
+  });
+  const salesLabels = Object.keys(salesByDay);
+  const salesData = Object.values(salesByDay).map(v => Math.round(v * 100) / 100);
+
+  const gridColor = 'rgba(255,255,255,0.06)';
+  const tickColor = 'rgba(255,255,255,0.45)';
+  const commonOpts = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#111827', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1, padding: 10 } },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: tickColor, maxTicksLimit: 8, font: { size: 10 } } },
+      y: { grid: { color: gridColor }, ticks: { color: tickColor, callback: v => '$' + v, font: { size: 10 } } }
+    }
+  };
+
+  if (moneyChart) moneyChart.destroy();
+  const mctx = document.getElementById('moneyChart').getContext('2d');
+  const grad = mctx.createLinearGradient(0, 0, 0, 260);
+  grad.addColorStop(0, 'rgba(16,185,129,0.35)');
+  grad.addColorStop(1, 'rgba(16,185,129,0)');
+  moneyChart = new Chart(mctx, {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'Balance', data: balData, borderColor: '#10b981', backgroundColor: grad, fill: true, tension: 0.35, pointRadius: 3, pointBackgroundColor: '#10b981', borderWidth: 2.5 }] },
+    options: commonOpts
+  });
+
+  if (salesChart) salesChart.destroy();
+  const sctx = document.getElementById('salesChart').getContext('2d');
+  const sgrad = sctx.createLinearGradient(0, 0, 0, 260);
+  sgrad.addColorStop(0, 'rgba(99,102,241,0.9)');
+  sgrad.addColorStop(1, 'rgba(6,182,212,0.5)');
+  salesChart = new Chart(sctx, {
+    type: 'bar',
+    data: {
+      labels: salesLabels.length ? salesLabels : ['No sales yet'],
+      datasets: [{ label: 'Sales Revenue', data: salesData.length ? salesData : [0], backgroundColor: sgrad, borderRadius: 8, maxBarThickness: 48 }]
+    },
+    options: commonOpts
+  });
+}
+
+// ===================== TOAST =====================
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ===================== INIT =====================
+updateSlots();
+document.getElementById('authPass').addEventListener('keydown', e => { if (e.key === 'Enter') handleAuth(); });
+
+if (currentUser && db.accounts.find(a => a.user === currentUser)) {
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('dashboard').classList.remove('hidden');
+  document.getElementById('navUser').textContent = currentUser;
+  render();
+} else {
+  localStorage.removeItem('secondskin_session');
+  currentUser = null;
+}
+</script>
+</body>
+</html>
